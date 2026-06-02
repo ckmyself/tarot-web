@@ -1,0 +1,2149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>命运塔罗 · 秘仪占卜</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700;900&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* ===== 基础重置 ===== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  background: #05000a;
+  color: #f0d48a;
+  font-family: 'Noto Serif SC', 'Microsoft YaHei', 'SimSun', 'Segoe UI', serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ===== Loading ===== */
+#loading {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: #05000a;
+  transition: opacity 0.6s ease;
+}
+#loading.hidden { opacity: 0; pointer-events: none; }
+#loading .spinner {
+  width: 48px; height: 48px;
+  border: 2px solid rgba(212,168,83,0.15);
+  border-top-color: #d4a853;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#loading p {
+  margin-top: 20px;
+  font-family: 'Orbitron', monospace;
+  font-size: 13px;
+  letter-spacing: 4px;
+  color: rgba(212,168,83,0.6);
+}
+#loading .error {
+  margin-top: 12px; font-size: 12px; color: #ff6b6b;
+  font-family: 'Orbitron', monospace; max-width: 360px; text-align: center;
+  letter-spacing: 0.5px; display: none;
+}
+
+/* ===== 3D 容器 ===== */
+#canvas-container {
+  position: fixed; inset: 0; z-index: 0;
+}
+
+/* ===== UI 层 ===== */
+.ui-layer {
+  position: fixed; inset: 0; z-index: 10;
+  pointer-events: none;
+}
+.ui-layer > * { pointer-events: auto; }
+
+/* ===== 顶部栏 ===== */
+#header {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 20px 32px;
+  opacity: 0; transform: translateY(-30px);
+}
+#header h1 {
+  font-family: 'Orbitron', monospace;
+  font-size: 16px; font-weight: 700;
+  letter-spacing: 6px;
+  color: #d4a853;
+  text-shadow: 0 0 20px rgba(212,168,83,0.3);
+}
+#header h1 span { color: rgba(240,212,138,0.5); font-weight: 400; }
+#hist-btn {
+  background: rgba(13,0,26,0.55);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(212,168,83,0.3);
+  color: #d4a853;
+  padding: 8px 18px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 13px;
+  transition: all 0.3s ease;
+}
+#hist-btn:hover {
+  border-color: rgba(212,168,83,0.6);
+  background: rgba(212,168,83,0.1);
+  box-shadow: 0 0 20px rgba(212,168,83,0.15);
+}
+
+/* ===== 选项面板 ===== */
+#options {
+  position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 14px;
+  opacity: 0;
+}
+.option-card {
+  background: rgba(13,0,26,0.55);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(212,168,83,0.25);
+  border-radius: 10px;
+  padding: 18px 22px;
+  min-width: 150px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.35s ease;
+  color: #f0d48a;
+  pointer-events: auto;
+}
+.option-card:hover {
+  border-color: #d4a853;
+  background: rgba(212,168,83,0.08);
+  transform: translateY(-4px);
+  box-shadow: 0 8px 32px rgba(212,168,83,0.12);
+}
+.option-card .opt-icon { font-size: 26px; margin-bottom: 8px; display: block; }
+.option-card .opt-title {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 15px; font-weight: 700;
+  color: #d4a853;
+  margin-bottom: 4px;
+}
+.option-card .opt-desc {
+  font-size: 11px;
+  color: rgba(240,212,138,0.5);
+  font-family: 'Orbitron', monospace;
+  letter-spacing: 1px;
+}
+
+/* ===== 弹窗 ===== */
+#modal {
+  position: fixed; inset: 0; z-index: 50;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(5,0,10,0.7);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+#modal.visible { display: flex; }
+#modal .modal-box {
+  background: rgba(13,0,26,0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(212,168,83,0.3);
+  border-radius: 14px;
+  padding: 32px 40px;
+  max-width: 380px;
+  width: 90%;
+  text-align: center;
+}
+#modal .modal-box h2 {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 20px; color: #d4a853;
+  margin-bottom: 10px;
+}
+#modal .modal-box p {
+  font-size: 13px; color: rgba(240,212,138,0.6);
+  margin-bottom: 16px; line-height: 1.6;
+}
+#modal .modal-box textarea {
+  width: 100%; max-width: 320px; height: 60px;
+  background: rgba(5,0,10,0.5);
+  border: 1px solid rgba(212,168,83,0.25);
+  border-radius: 8px;
+  color: #f0d48a;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 13px;
+  padding: 10px 12px;
+  resize: none;
+  outline: none;
+  margin-bottom: 18px;
+  transition: border-color 0.3s ease;
+}
+#modal .modal-box textarea:focus {
+  border-color: #d4a853;
+  box-shadow: 0 0 16px rgba(212,168,83,0.1);
+}
+#modal .modal-box textarea::placeholder {
+  color: rgba(240,212,138,0.25);
+}
+#modal .modal-actions { display: flex; gap: 12px; justify-content: center; }
+#modal .modal-actions button {
+  padding: 10px 28px; border-radius: 8px; border: 1px solid;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 14px; cursor: pointer;
+  transition: all 0.3s ease;
+}
+#modal .btn-confirm {
+  background: #d4a853; color: #05000a; border-color: #d4a853;
+  font-weight: 700;
+}
+#modal .btn-confirm:hover { background: #e0b860; box-shadow: 0 0 24px rgba(212,168,83,0.3); }
+#modal .btn-cancel {
+  background: transparent; color: rgba(240,212,138,0.5); border-color: rgba(212,168,83,0.2);
+}
+#modal .btn-cancel:hover { border-color: rgba(212,168,83,0.5); color: #f0d48a; }
+
+/* ===== 解读面板 ===== */
+#reading-area {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 28px 32px 40px;
+  background: linear-gradient(to top, rgba(5,0,10,0.9) 60%, transparent);
+  transform: translateY(100%);
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: auto;
+}
+#reading-area::-webkit-scrollbar { width: 4px; }
+#reading-area::-webkit-scrollbar-track { background: transparent; }
+#reading-area::-webkit-scrollbar-thumb { background: rgba(212,168,83,0.25); border-radius: 2px; }
+#reading-area.visible { transform: translateY(0); }
+#reading-area .reading-inner {
+  max-width: 600px; margin: 0 auto;
+}
+#reading-area .reading-card-name {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 28px; font-weight: 900;
+  color: #d4a853;
+  margin-bottom: 2px;
+}
+#reading-area .reading-card-en {
+  font-family: 'Orbitron', monospace;
+  font-size: 12px; letter-spacing: 3px;
+  color: rgba(240,212,138,0.4);
+  margin-bottom: 16px;
+}
+#reading-area .reading-text {
+  font-size: 14px; line-height: 1.8;
+  color: rgba(240,212,138,0.8);
+}
+#reading-area .reading-text p { margin-bottom: 10px; }
+#reading-area .reading-summary {
+  margin-top: 18px; padding-top: 14px;
+  border-top: 1px solid rgba(212,168,83,0.12);
+  font-size: 13px; line-height: 1.8;
+  color: rgba(240,212,138,0.85);
+}
+#reading-area .reading-spread {
+  font-size: 11px; font-family: 'Orbitron', monospace;
+  color: rgba(212,168,83,0.35);
+  margin-bottom: 6px; letter-spacing: 2px;
+}
+#back-btn {
+  display: none;
+  margin-top: 20px;
+  padding: 8px 24px;
+  background: transparent;
+  border: 1px solid rgba(212,168,83,0.3);
+  border-radius: 8px;
+  color: #d4a853;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  pointer-events: auto;
+}
+#back-btn:hover {
+  border-color: #d4a853;
+  background: rgba(212,168,83,0.08);
+  box-shadow: 0 0 20px rgba(212,168,83,0.12);
+}
+
+/* ===== 历史面板 ===== */
+#history-panel {
+  position: fixed; top: 0; left: 0; bottom: 0;
+  width: 320px;
+  background: rgba(13,0,26,0.85);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-right: 1px solid rgba(212,168,83,0.15);
+  z-index: 30;
+  transform: translateX(-100%);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex; flex-direction: column;
+  pointer-events: auto;
+}
+#history-panel.visible { transform: translateX(0); }
+#history-panel .hist-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(212,168,83,0.1);
+}
+#history-panel .hist-header h2 {
+  font-family: 'Orbitron', monospace;
+  font-size: 14px; letter-spacing: 4px;
+  color: #d4a853;
+}
+#hist-close {
+  background: none; border: none; color: rgba(240,212,138,0.4);
+  font-size: 20px; cursor: pointer;
+  transition: color 0.3s;
+  padding: 4px;
+}
+#hist-close:hover { color: #f0d48a; }
+#hist-list {
+  flex: 1; overflow-y: auto; padding: 16px 24px;
+}
+#hist-list .hist-item {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(212,168,83,0.06);
+  cursor: pointer;
+  transition: background 0.25s ease;
+  border-radius: 4px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+#hist-list .hist-item:hover { background: rgba(212,168,83,0.06); }
+#hist-list .hist-item:last-child { border-bottom: none; }
+#hist-list .hist-item .hist-type {
+  font-size: 13px; color: #d4a853; margin-bottom: 4px;
+}
+#hist-list .hist-item .hist-date {
+  font-size: 11px; font-family: 'Orbitron', monospace;
+  color: rgba(240,212,138,0.3); letter-spacing: 1px;
+}
+#hist-list .hist-empty {
+  color: rgba(240,212,138,0.2);
+  font-size: 13px; text-align: center;
+  margin-top: 40px;
+  font-family: 'Orbitron', monospace;
+  letter-spacing: 2px;
+}
+#hist-overlay {
+  position: fixed; inset: 0; z-index: 29;
+  background: rgba(5,0,10,0.3);
+  display: none;
+}
+#hist-overlay.visible { display: block; }
+
+/* ===== 响应式 ===== */
+@media (max-width: 768px) {
+  #header { padding: 14px 18px; }
+  #header h1 { font-size: 13px; letter-spacing: 4px; }
+  .option-card { min-width: 130px; padding: 14px 16px; }
+  #reading-area { padding: 20px 18px 32px; }
+  #reading-area .reading-card-name { font-size: 22px; }
+  #history-panel { width: 280px; }
+}
+@media (max-width: 480px) {
+  #options { gap: 10px; bottom: 28px; flex-wrap: wrap; justify-content: center; }
+  .option-card { flex: 0 0 calc(50% - 8px); min-width: 0; padding: 12px 10px; }
+  .option-card .opt-icon { font-size: 20px; margin-bottom: 4px; }
+  .option-card .opt-title { font-size: 13px; }
+  #hist-btn span { display: none; }
+  #reading-area .reading-card-name { font-size: 20px; }
+  #reading-area .reading-text { font-size: 13px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loading">
+  <div class="spinner"></div>
+  <p>命运之轮正在转动</p>
+  <div class="error" id="load-error"></div>
+</div>
+
+<!-- 3D Container -->
+<div id="canvas-container"></div>
+
+<!-- UI Layer -->
+<div class="ui-layer">
+  <!-- Header -->
+  <div id="header">
+    <h1>ARCANA<span>·TAROT</span></h1>
+    <div style="display:flex;gap:10px;align-items:center">
+      <button id="fold-btn" style="display:none;background:rgba(13,0,26,0.55);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(212,168,83,0.3);color:#d4a853;padding:8px 16px;border-radius:6px;cursor:pointer;font-family:'Noto Serif SC',serif;font-size:13px;transition:all 0.3s ease;">⊟ 收回</button>
+      <button id="hist-btn">☰ <span>记录</span></button>
+    </div>
+  </div>
+
+  <!-- Options -->
+  <div id="options">
+    <div class="option-card" data-spread="single">
+      <span class="opt-icon">🃏</span>
+      <div class="opt-title">单牌占卜</div>
+      <div class="opt-desc">SINGLE</div>
+    </div>
+    <div class="option-card" data-spread="three">
+      <span class="opt-icon">✦</span>
+      <div class="opt-title">三牌占卜</div>
+      <div class="opt-desc">THREE</div>
+    </div>
+    <div class="option-card" data-spread="hexagram">
+      <span class="opt-icon">✡</span>
+      <div class="opt-title">六芒星</div>
+      <div class="opt-desc">HEXAGRAM</div>
+    </div>
+    <div class="option-card" data-spread="celtic">
+      <span class="opt-icon">✚</span>
+      <div class="opt-title">凯尔特十字</div>
+      <div class="opt-desc">CELTIC CROSS</div>
+    </div>
+  </div>
+
+  <!-- Reading Area -->
+  <div id="reading-area">
+    <div class="reading-inner">
+      <div class="reading-spread" id="r-spread"></div>
+      <div class="reading-question" id="r-question" style="display:none;font-size:12px;color:rgba(212,168,83,0.5);font-family:'Noto Serif SC',serif;font-style:italic;margin-bottom:4px;"></div>
+      <div class="reading-card-name" id="r-name"></div>
+      <div class="reading-card-en" id="r-name-en"></div>
+      <div class="reading-text" id="r-text"></div>
+      <button id="back-btn">← 返回首页</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div id="modal">
+  <div class="modal-box">
+    <h2 id="modal-title">确认占卜</h2>
+    <p id="modal-desc">你准备好开启命运之旅了吗？</p>
+    <textarea id="modal-question" placeholder="输入你想问的问题…（可选）" maxlength="200"></textarea>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="modal-cancel">取消</button>
+      <button class="btn-confirm" id="modal-confirm">开始</button>
+    </div>
+  </div>
+</div>
+
+<!-- History -->
+<div id="hist-overlay"></div>
+<div id="history-panel">
+  <div class="hist-header">
+    <h2>占卜记录</h2>
+    <button id="hist-close">✕</button>
+  </div>
+  <div id="hist-list"></div>
+</div>
+
+<!-- ====== CDN Scripts ====== -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- Three.js post-processing 依赖链（顺序敏感！）
+     EffectComposer 定义 Pass → ShaderPass/RenderPass 继承 Pass →
+     UnrealBloomPass 依赖 ShaderPass + CopyShader + LuminosityHighPassShader -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+<script>
+// ============================================================
+//  数据定义
+// ============================================================
+const MAJOR_ARCANA = [
+  { id: 0,  name: '愚者',   nameEn: 'The Fool',      roman: '0'    },
+  { id: 1,  name: '魔术师', nameEn: 'The Magician',  roman: 'I'    },
+  { id: 2,  name: '女祭司', nameEn: 'High Priestess',roman: 'II'   },
+  { id: 3,  name: '女皇',   nameEn: 'The Empress',   roman: 'III'  },
+  { id: 4,  name: '皇帝',   nameEn: 'The Emperor',   roman: 'IV'   },
+  { id: 5,  name: '教皇',   nameEn: 'The Hierophant',roman: 'V'    },
+  { id: 6,  name: '恋人',   nameEn: 'The Lovers',    roman: 'VI'   },
+  { id: 7,  name: '战车',   nameEn: 'The Chariot',   roman: 'VII'  },
+  { id: 8,  name: '力量',   nameEn: 'Strength',      roman: 'VIII' },
+  { id: 9,  name: '隐士',   nameEn: 'The Hermit',    roman: 'IX'   },
+  { id: 10, name: '命运之轮',nameEn: 'Wheel of Fortune',roman: 'X' },
+  { id: 11, name: '正义',   nameEn: 'Justice',       roman: 'XI'   },
+  { id: 12, name: '倒吊人', nameEn: 'The Hanged Man',roman: 'XII'  },
+  { id: 13, name: '死神',   nameEn: 'Death',         roman: 'XIII' },
+  { id: 14, name: '节制',   nameEn: 'Temperance',    roman: 'XIV'  },
+  { id: 15, name: '恶魔',   nameEn: 'The Devil',     roman: 'XV'   },
+  { id: 16, name: '高塔',   nameEn: 'The Tower',     roman: 'XVI'  },
+  { id: 17, name: '星星',   nameEn: 'The Star',      roman: 'XVII' },
+  { id: 18, name: '月亮',   nameEn: 'The Moon',      roman: 'XVIII'},
+  { id: 19, name: '太阳',   nameEn: 'The Sun',       roman: 'XIX'  },
+  { id: 20, name: '审判',   nameEn: 'Judgement',     roman: 'XX'   },
+  { id: 21, name: '世界',   nameEn: 'The World',     roman: 'XXI'  }
+];
+
+const INTERPRETATIONS = {
+  '愚者': '新的开始，纯粹的冒险精神。你站在旅途的起点，放下顾虑，拥抱未知。这张牌鼓励你跟随内心，即使前路看似不羁，也藏着最珍贵的礼物。',
+  '魔术师': '你拥有实现目标所需的一切资源。创造力、自信、技巧齐聚。专注你的意图，用意志力将想法转化为现实。',
+  '女祭司': '向内求索，信任直觉。表面的喧嚣之下有更深层的真相等待发现。此刻适合静默、学习和聆听内在的声音。',
+  '女皇': '丰饶与美的化身。创造力量在妳体内流动，孕育新的生命或项目。拥抱自然、优雅和感官的愉悦。',
+  '皇帝': '秩序、权威和结构的象征。用纪律和理性建立稳固的基础。有时需要以坚定的姿态捍卫自己的边界。',
+  '教皇': '寻求更高的智慧或导师的指引。传统、信仰和集体价值观在此刻具有意义。也代表将知识传授给他人的时刻。',
+  '恋人': '深刻的选择与结合。这不仅是爱情，更是关于价值观的抉择。听从内心，选择与你灵魂共鸣的道路。',
+  '战车': '凭借意志力战胜阻力。你正驾驭对立的力量前进，保持专注就能突破障碍。胜利属于坚定的人。',
+  '力量': '真正的力量来自内在的温柔与勇气。用耐心和同理心驯服内心的野兽。坚韧不是对抗，而是持续的从容。',
+  '隐士': '独处是通往智慧的必经之路。提灯向内探索，答案不在外界，而在你灵魂的深处。暂时的退隐是为了更清晰的看见。',
+  '命运之轮': '宿命的转折点到来了。循环往复的机缘正在运转，无论高低都是必经的过程。保持开放，变化本身即是机遇。',
+  '正义': '因果平衡，真相将水落石出。你种下的因正在结果。诚实地面对自己，宇宙会用公平回应你的行动。',
+  '倒吊人': '以不同的视角看待困境。放下控制，允许自己悬停在不确定中。牺牲带来的不是损失，而是觉悟。',
+  '死神': '彻底的终结与蜕变。旧的模式必须死去，新的生命才能诞生。不要抗拒结束，那扇门后的风景超出你的想象。',
+  '节制': '平衡、调和与耐心。中道是最快的路径。将对立的力量融合成和谐的整体，时间会让一切臻于完美。',
+  '恶魔': '审视那些束缚你的欲望和执念。你以为是选择的，可能只是习惯性的沉溺。认清枷锁，你才有力量挣脱。',
+  '高塔': '突如其来的崩塌。你以为稳固的结构正在瓦解。虽然震撼，但碎裂之后可见更广阔的天空。重建始于废墟。',
+  '星星': '宁静的指引，希望的信号。在混乱之后，灵魂重获平静。保持信念，跟随内在的星光照亮前路。',
+  '月亮': '幻象与潜意识浮现。并非一切如表面所见。面对恐惧，穿越迷雾，你会发现自己远比想象中勇敢。',
+  '太阳': '纯粹的喜悦、成功与生命力。这是最光明的时刻，一切都在蓬勃生长。尽情庆祝，你值得这份温暖。',
+  '审判': '觉醒与召唤。过去的经验在此刻被赋予新的意义。聆听内心深处的呼唤，拥抱新生。',
+  '世界': '完成的圆满。一个周期的终点，你已抵达统合的境地。庆祝成就，然后准备迎接下一段旅程的开端。'
+};
+
+const REVERSED_INTERP = {
+  '愚者': '鲁莽的冒险，缺乏远见的冲动。在行动之前停下来思考，眼前的道路可能并非表面那般自由。',
+  '魔术师': '技能被滥用或才能未能发挥。你可能拥有工具却缺乏方向，警惕操纵与欺骗的倾向。',
+  '女祭司': '隐藏的真相被忽视，直觉之门关闭。过度理性正在阻碍你聆听内在的智慧。',
+  '女皇': '创造力的阻塞，对自我价值的怀疑。依赖他人而忽视了自己的内在丰饶。',
+  '皇帝': '滥用权威，僵化的控制。过度的结构正在窒息创造力，需要放下对权力的执念。',
+  '教皇': '教条主义的束缚，拒绝接受新观念。传统成为枷锁而非指引，需要打破常规。',
+  '恋人': '关系的失衡，价值观的冲突。你面临的选择被外界干扰，需要回归内心的真实。',
+  '战车': '缺乏自律，方向迷失。对立的力量正在消耗你，需要重新找到内在的平衡。',
+  '力量': '内在的软弱，被恐惧支配。你低估了自己的韧性，需要重新连接内心的勇气。',
+  '隐士': '孤立与退缩，拒绝光照。独处变成了逃避而非探索，是时候向外寻求帮助。',
+  '命运之轮': '抗拒变化，运气停滞。外部环境似乎不利，但抗拒只会延长困境的周期。',
+  '正义': '不公正的结果，因果失衡。你的行动与结果之间出现了偏差，需要诚实地审视自身。',
+  '倒吊人': '无谓的牺牲，抗拒必要的放下。你被困在原地不是因为智慧，而是因为恐惧改变。',
+  '死神': '抗拒终结，紧抓过去不放。拒绝放手只会延长痛苦，真正的损失是不愿改变。',
+  '节制': '极端的倾向，失去平衡。急功近利或过度放纵破坏了和谐的流动。',
+  '恶魔': '沉溺与依赖的加深。你以为看清了枷锁，却仍未准备好挣脱。',
+  '高塔': '灾难的预兆来自内在。崩塌不可避免，但你可以选择在废墟中学到什么。',
+  '星星': '希望的迷失，信心的动摇。你暂时看不见光，但星星从未消失。',
+  '月亮': '恐惧被放大，错觉占据主导。不要相信表面看到的一切，等待真相浮现。',
+  '太阳': '被遮蔽的喜悦，暂时的阴霾。快乐被外在条件所限制，但阳光终会穿透。',
+  '审判': '拒绝内心的召唤，拖延重要的决定。你听到了声音却选择不回应。',
+  '世界': '未完成的循环，停滞的终点。目标近在咫尺却被自己设下的障碍阻挡。'
+};
+
+const SPREAD_NAMES = {
+  single: '单牌占卜 · SINGLE',
+  three: '三牌占卜 · THREE',
+  hexagram: '六芒星占卜 · HEXAGRAM',
+  celtic: '凯尔特十字 · CELTIC CROSS'
+};
+
+const SPREADS = {
+  single: [
+    { x: 0, y: 0, z: 0 }
+  ],
+  three: [
+    { x: -1.4, y: 0, z: 0 },
+    { x: 0, y: 0, z: 0 },
+    { x: 1.4, y: 0, z: 0 }
+  ],
+  // 六芒星（正六边形六个顶点，上、右上、右下、下、左下、左上）
+  hexagram: (() => {
+    const R = 1.5;
+    const a = Math.PI / 3;
+    return [0,1,2,3,4,5].map(i => ({
+      x: R * Math.sin(i * a),
+      y: R * Math.cos(i * a),
+      z: 0
+    }));
+  })(),
+  // 凯尔特十字
+  celtic: [
+    // 1. 中央（当前位置，横放）
+    { x: 0, y: 0, z: 0 },
+    // 2. 跨越1（竖放，稍前）
+    { x: 0, y: 0.05, z: 0.04 },
+    // 3. 下方（基础）
+    { x: 0, y: -0.95, z: 0 },
+    // 4. 左侧（过去）
+    { x: -0.95, y: 0, z: 0 },
+    // 5. 上方（冠冕）
+    { x: 0, y: 0.95, z: 0 },
+    // 6. 右侧（未来）
+    { x: 0.95, y: 0, z: 0 },
+    // 7-10 右侧竖列
+    { x: 1.7, y: -0.95, z: 0 },
+    { x: 1.7, y: -0.32, z: 0 },
+    { x: 1.7, y: 0.32, z: 0 },
+    { x: 1.7, y: 0.95, z: 0 }
+  ]
+};
+
+// ============================================================
+//  全局状态
+// ============================================================
+const G = {
+  phase: 'idle', // idle | shuffle | select | reveal | read
+  cards: [],     // THREE.Group[]
+  cardData: [],  // 原始数据对应
+  selectedCard: null,
+  selectedIndices: [],
+  selectedCards: [],
+  selectedIdx: -1,
+  spreadType: 'single',
+  deckGroup: null,
+  mainCard: null,
+  mainGlow: null,
+  starField: null,
+  composer: null,
+  camera: null,
+  scene: null,
+  renderer: null,
+  clock: null,
+  raycaster: null,
+  pointer: new THREE.Vector2(),
+  hoveredCard: null,
+  dragStartX: 0,
+  dragDist: 0,
+  isDragging: false,
+  circleAngle: 0,
+  circleCardAngles: [],
+  shuffleOrder: [],
+  drawnCount: 0,       // 已抽取张数
+  rotatingCard: null,   // 正被拖拽旋转的牌
+  rotationStartX: 0,    // 旋转起始 X
+  cardsHidden: false,   // 剩余未选牌是否收回隐藏
+  historyViewActive: false,  // 是否在查看历史详情
+  question: ''          // 本次占卜的问题
+};
+
+// ============================================================
+//  Canvas 纹理生成
+// ============================================================
+function createCardBackTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 768;
+  const ctx = c.getContext('2d');
+
+  // 径向渐变背景
+  const grad = ctx.createRadialGradient(256, 384, 50, 256, 384, 380);
+  grad.addColorStop(0, '#1a0030');
+  grad.addColorStop(0.5, '#0d001a');
+  grad.addColorStop(1, '#05000a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 768);
+
+  // 星空微粒
+  for (let i = 0; i < 2000; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 768;
+    const alpha = Math.random() * 0.6 + 0.2;
+    const size = Math.random() * 1.5 + 0.5;
+    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 金色双层边框
+  ctx.strokeStyle = 'rgba(212,168,83,0.7)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(10, 10, 492, 748);
+  ctx.strokeStyle = 'rgba(212,168,83,0.3)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(18, 18, 476, 732);
+
+  // 四角符号
+  ctx.fillStyle = 'rgba(212,168,83,0.3)';
+  const symbols = ['◇', '○', '△', '□'];
+  const corners = [
+    [40, 40], [472, 40], [40, 728], [472, 728]
+  ];
+  ctx.font = '20px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  corners.forEach(([x, y], i) => {
+    ctx.fillText(symbols[i], x, y);
+  });
+
+  // 中心十六芒星
+  ctx.save();
+  ctx.translate(256, 384);
+  ctx.strokeStyle = 'rgba(212,168,83,0.35)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 16; i++) {
+    const angle = (i / 16) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(angle) * 120, Math.sin(angle) * 120);
+    ctx.stroke();
+  }
+  // 外圈
+  ctx.beginPath();
+  ctx.arc(0, 0, 120, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(212,168,83,0.2)';
+  ctx.stroke();
+  // 内圈
+  ctx.beginPath();
+  ctx.arc(0, 0, 60, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(212,168,83,0.15)';
+  ctx.stroke();
+  ctx.restore();
+
+  // 淡金色外环
+  ctx.beginPath();
+  ctx.arc(256, 384, 160, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(212,168,83,0.08)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  return c;
+}
+
+function createCardFaceTexture(card) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 768;
+  const ctx = c.getContext('2d');
+
+  // 色相渐变
+  const hue = (card.id / 22) * 300;
+  const grad = ctx.createLinearGradient(0, 0, 512, 768);
+  grad.addColorStop(0, `hsl(${hue}, 60%, 15%)`);
+  grad.addColorStop(0.5, `hsl(${hue + 30}, 50%, 10%)`);
+  grad.addColorStop(1, `hsl(${hue + 60}, 40%, 5%)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 768);
+
+  // 金色边框
+  ctx.strokeStyle = '#d4a853';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(8, 8, 496, 752);
+  ctx.strokeStyle = 'rgba(212,168,83,0.2)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(16, 16, 480, 736);
+
+  // 罗马数字 - 顶部
+  ctx.fillStyle = 'rgba(212,168,83,0.8)';
+  ctx.font = '20px "Orbitron", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText(card.roman, 256, 40);
+
+  // 中文名 - 中央
+  ctx.fillStyle = '#d4a853';
+  ctx.font = 'bold 52px "Noto Serif SC", serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(card.name, 256, 340);
+
+  // 英文名 - 底部
+  ctx.fillStyle = 'rgba(212,168,83,0.4)';
+  ctx.font = '14px "Orbitron", monospace';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(card.nameEn.toUpperCase(), 256, 720);
+
+  // 装饰线
+  ctx.strokeStyle = 'rgba(212,168,83,0.15)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(80, 400);
+  ctx.lineTo(432, 400);
+  ctx.stroke();
+
+  return c;
+}
+
+// ============================================================
+//  Three.js 场景
+// ============================================================
+function initScene() {
+  const scene = new THREE.Scene();
+  G.scene = scene;
+
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 0.2, 7);
+  camera.lookAt(0, 0, 0);
+  G.camera = camera;
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance'
+  });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ReinhardToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.setClearColor(0x05000a, 1);
+  document.getElementById('canvas-container').appendChild(renderer.domElement);
+  G.renderer = renderer;
+
+  // Post-processing
+  const composer = new THREE.EffectComposer(renderer);
+  const renderPass = new THREE.RenderPass(scene, camera);
+  composer.addPass(renderPass);
+
+  const bloomPass = new THREE.UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    0.4, 0.3, 0.15
+  );
+  composer.addPass(bloomPass);
+  G.composer = composer;
+
+  // 光源
+  const ambient = new THREE.AmbientLight(0x222244, 0.5);
+  scene.add(ambient);
+
+  const mainLight = new THREE.DirectionalLight(0xd4a853, 1.2);
+  mainLight.position.set(3, 4, 5);
+  scene.add(mainLight);
+
+  const fillLight = new THREE.DirectionalLight(0x6b2fa0, 0.5);
+  fillLight.position.set(-3, -2, -4);
+  scene.add(fillLight);
+
+  // 时钟
+  G.clock = new THREE.Clock();
+
+  // Raycaster
+  G.raycaster = new THREE.Raycaster();
+  G.pointer = new THREE.Vector2();
+}
+
+// ============================================================
+//  星空粒子
+// ============================================================
+function createStarField() {
+  const count = 1200;
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+
+  for (let i = 0; i < count; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    const r = 5 + Math.random() * 15;
+
+    positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+    positions[i * 3 + 1] = r * Math.cos(phi) * 0.6; // Y 轴压扁
+    positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+    const tint = Math.random();
+    if (tint < 0.5) {
+      colors[i * 3] = 1; colors[i * 3 + 1] = 0.8; colors[i * 3 + 2] = 0.5; // 暖金
+    } else {
+      colors[i * 3] = 0.6; colors[i * 3 + 1] = 0.4; colors[i * 3 + 2] = 0.8; // 淡紫
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+  const material = new THREE.PointsMaterial({
+    size: 0.08,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.8,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+
+  const stars = new THREE.Points(geometry, material);
+  G.scene.add(stars);
+  G.starField = stars;
+}
+
+// ============================================================
+//  主卡（首页漂浮卡）
+// ============================================================
+function createMainCard() {
+  const backCanvas = createCardBackTexture();
+  const backTex = new THREE.CanvasTexture(backCanvas);
+  const maxAniso = G.renderer.capabilities.getMaxAnisotropy();
+  backTex.anisotropy = maxAniso;
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: backTex,
+    roughness: 0.4,
+    metalness: 0.6,
+    emissive: new THREE.Color(0x6b2fa0),
+    emissiveIntensity: 0.08,
+    side: THREE.DoubleSide
+  });
+
+  const geo = new THREE.PlaneGeometry(1.8, 2.7);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(0, 0.2, 0);
+  G.scene.add(mesh);
+  G.mainCard = mesh;
+
+  // 辉光边框
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: 0xd4a853,
+    transparent: true,
+    opacity: 0.04,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const glowGeo = new THREE.PlaneGeometry(2.0, 2.9);
+  const glow = new THREE.Mesh(glowGeo, glowMat);
+  glow.position.copy(mesh.position);
+  glow.position.z -= 0.01;
+  G.scene.add(glow);
+  G.mainGlow = glow;
+}
+
+// ============================================================
+//  22 张大牌系统
+// ============================================================
+function createDeck() {
+  const deck = new THREE.Group();
+  const maxAniso = G.renderer.capabilities.getMaxAnisotropy();
+
+  // 背面纹理（共享）
+  const backCanvas = createCardBackTexture();
+  const backTex = new THREE.CanvasTexture(backCanvas);
+  backTex.anisotropy = maxAniso;
+
+  MAJOR_ARCANA.forEach((cardData, idx) => {
+    const group = new THREE.Group();
+
+    // 背面（FrontSide 防止透视）
+    const backMat = new THREE.MeshStandardMaterial({
+      map: backTex,
+      roughness: 0.5,
+      metalness: 0.4,
+      side: THREE.FrontSide
+    });
+    const backMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.5), backMat);
+    backMesh.position.z = 0.01;
+    group.add(backMesh);
+
+    // 正面
+    const faceCanvas = createCardFaceTexture(cardData);
+    const faceTex = new THREE.CanvasTexture(faceCanvas);
+    faceTex.anisotropy = maxAniso;
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: faceTex,
+      roughness: 0.3,
+      metalness: 0.5,
+      side: THREE.FrontSide,
+      emissive: new THREE.Color(0x6b2fa0),
+      emissiveIntensity: 0.05
+    });
+    const faceMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.5), faceMat);
+    faceMesh.position.z = -0.01;
+    faceMesh.rotation.y = Math.PI;
+    group.add(faceMesh);
+
+    // 存储引用
+    group.userData = { cardIdx: idx, backMesh, faceMesh };
+    group.visible = false;
+
+    // 随机微偏移堆叠
+    group.position.x = (Math.random() - 0.5) * 0.08;
+    group.position.y = (Math.random() - 0.5) * 0.08;
+    group.position.z = idx * 0.002;
+
+    deck.add(group);
+    G.cards.push(group);
+    G.cardData.push(cardData);
+  });
+
+  deck.position.set(0, -1, 0);
+  G.scene.add(deck);
+  G.deckGroup = deck;
+}
+
+// ============================================================
+//  Fisher-Yates 洗牌
+// ============================================================
+function fisherYatesShuffle() {
+  const arr = Array.from({ length: G.cards.length }, (_, i) => i);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  G.shuffleOrder = arr;
+  G.circleCardAngles = arr.map((_, i) =>
+    (i / G.cards.length) * Math.PI * 2 - Math.PI / 2
+  );
+}
+
+// ============================================================
+//  更新环形排列（每张牌背面始终朝向相机）
+// ============================================================
+function updateCardCircle(animated) {
+  const count = G.cards.length;
+  const radius = 3;
+
+  for (let i = 0; i < count; i++) {
+    const cardIdx = G.shuffleOrder[i];
+    const card = G.cards[cardIdx];
+
+    // 已经抽走的牌不动
+    if (card.userData?.isSelected) continue;
+
+    const baseAngle = G.circleCardAngles[i];
+    const angle = baseAngle + G.circleAngle;
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius;
+    const y = -0.3 + (z / radius + 1) * 0.45;
+
+    // 计算卡片朝向：背面（+Z）指向相机 (0, 0.2, 7)
+    const dx = -x;
+    const dz = 7 - z;
+    const rotY = Math.atan2(dx, dz);
+    const rotX = -0.05 + (z / radius + 1) * 0.08;
+
+    card.userData.homePos = { x, y, z };
+    card.userData.homeRot = { x: rotX, y: rotY };
+
+    if (animated) {
+      gsap.to(card.position, { x, y, z, duration: 0.5, ease: 'power2.out' });
+      gsap.to(card.rotation, { x: rotX, y: rotY, z: 0, duration: 0.5, ease: 'power2.out' });
+    } else {
+      card.position.set(x, y, z);
+      card.rotation.set(rotX, rotY, 0);
+    }
+  }
+}
+
+// ============================================================
+//  洗牌动画（翻涌→散落→聚拢→环形）
+// ============================================================
+function animateShuffle() {
+  G.phase = 'shuffle';
+
+  // 重置所有卡片状态
+  G.cards.forEach(card => {
+    gsap.killTweensOf(card.position);
+    gsap.killTweensOf(card.rotation);
+    gsap.killTweensOf(card.scale);
+    card.visible = false;
+    card.position.set(0, 0, 0);
+    card.rotation.set(0, Math.PI, 0);
+    card.scale.set(1, 1, 1);
+    card.userData = card.userData || {};
+    card.userData.canAutoRotate = false;
+    card.userData.isSelected = false;
+    card.children.forEach(child => {
+      if (child.isMesh && child.material) {
+        gsap.killTweensOf(child.material);
+        child.material.opacity = 1;
+        child.material.transparent = false;
+      }
+    });
+  });
+
+  G.deckGroup.rotation.y = 0;
+  G.circleAngle = 0;
+  G.hoveredCard = null;
+  G.selectedCard = null;
+  G.selectedIndices = [];
+  G.selectedCards = [];
+  G.drawnCount = 0;
+  G.rotatingCard = null;
+
+  // Fisher-Yates 排序
+  fisherYatesShuffle();
+
+  // 主卡退场
+  gsap.to(G.mainCard.position, { y: -4, duration: 0.5, ease: 'power2.in' });
+  gsap.to(G.mainCard.material, { opacity: 0, duration: 0.4 });
+  if (G.mainGlow) {
+    gsap.to(G.mainGlow.material, { opacity: 0, duration: 0.4 });
+  }
+  G.mainCard.visible = false;
+
+  // 牌堆入场
+  G.deckGroup.position.y = -1;
+  G.deckGroup.scale.set(0.3, 0.3, 0.3);
+  gsap.to(G.deckGroup.position, { y: 0, duration: 0.5, ease: 'back.out(2)' });
+  gsap.to(G.deckGroup.scale, { x: 1, y: 1, z: 1, duration: 0.5, ease: 'back.out(2)' });
+
+  // 所有卡片可见
+  G.cards.forEach(card => { card.visible = true; });
+
+  // 第一波：朝上翻涌喷射
+  setTimeout(() => {
+    G.cards.forEach((card) => {
+      const theta = Math.random() * Math.PI * 2;
+      const r = 1.5 + Math.random() * 1.5;
+      gsap.to(card.position, {
+        x: Math.cos(theta) * r,
+        y: 0.5 + Math.random() * 2.5,
+        z: Math.sin(theta) * r,
+        duration: 0.7 + Math.random() * 0.3,
+        ease: 'power2.out'
+      });
+      gsap.to(card.rotation, {
+        x: (Math.random() - 0.5) * Math.PI * 2,
+        y: (Math.random() - 0.5) * Math.PI * 2,
+        duration: 0.7,
+        ease: 'power1.out'
+      });
+    });
+  }, 500);
+
+  // 第二波：下落收拢，翻转使背面朝前
+  setTimeout(() => {
+    G.cards.forEach((card) => {
+      gsap.to(card.position, { x: 0, y: 0, z: 0, duration: 0.5, ease: 'back.in(1.5)' });
+      gsap.to(card.rotation, { x: 0, y: 0, z: 0, duration: 0.4, ease: 'power3.in' });
+    });
+  }, 1300);
+
+  // 第三波：弹性展开为圆环，每张牌背面朝向相机（用 stagger 统一编排）
+  setTimeout(() => {
+    const count = G.cards.length;
+    const radius = 3;
+    const positions = [];
+    for (let i = 0; i < count; i++) {
+      const cardIdx = G.shuffleOrder[i];
+      const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
+      G.circleCardAngles[i] = angle;
+      const x = Math.cos(angle) * radius;
+      const z = Math.sin(angle) * radius;
+      const y = -0.3 + (z / radius + 1) * 0.45;
+      const dx = -x;
+      const dz = 7 - z;
+      const rotY = Math.atan2(dx, dz);
+      const rotX = -0.05 + (z / radius + 1) * 0.08;
+      positions.push({ idx: cardIdx, x, y, z, rotX, rotY });
+    }
+
+    const cardPositions = positions.map(p => G.cards[p.idx].position);
+    const cardRotations = positions.map(p => G.cards[p.idx].rotation);
+
+    positions.forEach(p => {
+      G.cards[p.idx].userData.homePos = { x: p.x, y: p.y, z: p.z };
+      G.cards[p.idx].userData.homeRot = { x: p.rotX, y: p.rotY };
+    });
+
+    gsap.to(cardPositions, {
+      x: i => positions[i].x,
+      y: i => positions[i].y,
+      z: i => positions[i].z,
+      duration: 1.0,
+      stagger: 0.03,
+      ease: 'elastic.out(1, 0.35)'
+    });
+    gsap.to(cardRotations, {
+      x: i => positions[i].rotX,
+      y: i => positions[i].rotY,
+      z: 0,
+      duration: 1.0,
+      stagger: 0.03,
+      ease: 'elastic.out(1, 0.35)'
+    });
+
+    setTimeout(() => {
+      G.phase = 'select';
+      gsap.to('#header', { opacity: 1, y: 0, duration: 0.5 });
+    }, 1500 + count * 30);
+  }, 1900);
+}
+
+// ============================================================
+//  抽牌：每次抽一张
+// ============================================================
+function drawCard(selectedIdx) {
+  G.phase = 'reveal';
+
+  const positions = SPREADS[G.spreadType];
+  const drawIdx = G.drawnCount; // 当前该放到哪个位置
+  const pos = positions[drawIdx];
+
+  const card = G.cards[selectedIdx];
+  card.userData = card.userData || {};
+  card.userData.isSelected = true;
+  // 50% 概率决定正逆位
+  card.userData.isReversed = Math.random() < 0.5;
+  G.selectedIndices.push(selectedIdx);
+  G.selectedCards.push(card);
+  G.selectedCard = card;
+  G.selectedIdx = selectedIdx;
+
+  gsap.killTweensOf(card.position);
+  gsap.killTweensOf(card.rotation);
+  gsap.killTweensOf(card.scale);
+  card.children.forEach(child => {
+    if (child.isMesh && child.material) gsap.killTweensOf(child.material);
+  });
+
+  // 用 GSAP Timeline 编排翻牌→飞向→摆正→落地的完整时序
+  const tl = gsap.timeline();
+  tl.to(card.rotation, { y: card.rotation.y + Math.PI, duration: 0.5, ease: 'power2.out' }, 0);
+  tl.to(card.position, { x: pos.x, y: pos.y + 2.5, z: pos.z, duration: 0.7, ease: 'power2.out' }, 0.3);
+  tl.to(card.scale, { x: 0.95, y: 0.95, z: 0.95, duration: 0.5 }, 0.3);
+  tl.to(card.rotation, { x: 0, y: Math.PI, z: 0, duration: 0.4, ease: 'power2.out' }, 0.6);
+  tl.to(card.position, {
+    y: pos.y,
+    duration: 0.8,
+    ease: 'elastic.out(1, 0.4)',
+    onComplete: () => {
+      card.rotation.x = 0;
+      // 逆位牌落地后绕 Z 翻转 180°
+      if (card.userData.isReversed) {
+        gsap.to(card.rotation, { z: Math.PI, duration: 0.4, ease: 'power2.inOut' });
+      }
+    }
+  }, 1.2);
+
+  G.drawnCount++;
+  document.getElementById('fold-btn').style.display = 'inline-block';
+
+  if (G.drawnCount >= positions.length) {
+    // 全部抽完 → 进入解读
+    setTimeout(() => {
+      G.phase = 'read';
+      gsap.to('#header', { opacity: 1, y: 0, duration: 0.5 });
+      // 移走剩余未选卡牌
+      G.cards.forEach(c => {
+        if (!c.userData?.isSelected && c.visible) {
+          gsap.to(c.position, { y: c.position.y - 2, duration: 0.5, ease: 'power2.in' });
+          gsap.to(c.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.5 });
+          setTimeout(() => { c.visible = false; }, 600);
+        }
+      });
+      showReading(G.selectedIndices);
+    }, 1500);
+  } else {
+    // 还有牌要抽 → 回到选牌阶段
+    setTimeout(() => {
+      G.phase = 'select';
+      gsap.to('#header', { opacity: 1, y: 0, duration: 0.5 });
+    }, 1800);
+  }
+}
+
+// ============================================================
+//  解读展示
+// ============================================================
+function showReading(selectedIndices) {
+  const cardNames = selectedIndices.map(idx => {
+    const data = G.cardData[idx];
+    return data.name;
+  });
+
+  const spreadType = G.spreadType;
+  const primaryCard = G.cardData[selectedIndices[0]];
+
+  // 各牌阵的位置含义
+  const POSITION_LABELS = {
+    single: ['——'],
+    three: ['过去', '现在', '未来'],
+    hexagram: ['顶点①', '顶点②', '顶点③', '顶点④', '顶点⑤', '顶点⑥'],
+    celtic: ['现状', '阻碍', '根基', '过去', '意识', '未来', '自我认知', '外界影响', '希望与恐惧', '最终结果']
+  };
+
+  function cardLabel(idx, posIdx) {
+    const data = G.cardData[idx];
+    const isRev = G.cards[idx]?.userData?.isReversed;
+    const pos = isRev ? '逆位' : '正位';
+    const interp = isRev ? REVERSED_INTERP[data.name] : INTERPRETATIONS[data.name];
+    const label = (POSITION_LABELS[spreadType] || [])[posIdx] || '';
+    return { data, pos, interp: interp || '感知此牌传递的讯息。', label };
+  }
+
+  document.getElementById('r-spread').textContent = SPREAD_NAMES[spreadType];
+  const qEl = document.getElementById('r-question');
+  if (G.question) {
+    qEl.textContent = '「' + G.question + '」';
+    qEl.style.display = 'block';
+  } else {
+    qEl.style.display = 'none';
+  }
+  if (selectedIndices.length === 1) {
+    const c = cardLabel(selectedIndices[0], 0);
+    document.getElementById('r-name').textContent = c.data.name;
+    document.getElementById('r-name-en').textContent = c.data.nameEn.toUpperCase() + ' · ' + c.pos;
+    document.getElementById('r-text').innerHTML = `<p>${c.interp}</p>`;
+  } else {
+    const allNames = selectedIndices.map((idx, i) => {
+      const c = cardLabel(idx, i);
+      return c.data.name + (c.pos === '逆位' ? ' (逆)' : '');
+    }).join(' · ');
+    document.getElementById('r-name').textContent = allNames;
+    const allNamesEn = selectedIndices.map((idx, i) => {
+      const c = cardLabel(idx, i);
+      return c.data.nameEn.toUpperCase() + ' · ' + c.pos;
+    }).join(' / ');
+    let html = '';
+    selectedIndices.forEach((idx, i) => {
+      const c = cardLabel(idx, i);
+      const tag = c.label ? `<span style="font-size:11px;color:rgba(212,168,83,0.5);font-family:'Orbitron',monospace;letter-spacing:1px;display:block;margin-bottom:2px;">${c.label}</span>` : '';
+      html += `<p>${tag}<strong>${c.data.name}（${c.pos}）</strong>—— ${c.interp}</p>`;
+    });
+    document.getElementById('r-text').innerHTML = html;
+  }
+
+  // 显示解读面板
+  const el = document.getElementById('reading-area');
+  el.classList.add('visible');
+
+  // Bloom 脉冲
+  gsap.to(G.composer.passes[1], {
+    strength: 0.6,
+    duration: 0.6,
+    yoyo: true,
+    repeat: 1,
+    ease: 'power2.out'
+  });
+
+  // 返回按钮
+  document.getElementById('back-btn').style.display = 'inline-block';
+
+  // 综合解读
+  const cardInfos = selectedIndices.map(i => ({
+    name: G.cardData[i].name,
+    nameEn: G.cardData[i].nameEn,
+    isReversed: G.cards[i]?.userData?.isReversed || false
+  }));
+  const summary = generateSummary(cardInfos, spreadType, G.question);
+  document.getElementById('r-text').innerHTML += `<div class="reading-summary">${summary}</div>`;
+
+  // 保存历史
+  addHistory(spreadType);
+}
+
+function generateSummary(cards, spreadType, question) {
+  const upright = cards.filter(c => !c.isReversed).length;
+  const reversed = cards.length - upright;
+  const qText = question ? '「' + question + '」' : '当下的状态';
+
+  // 列出抽到的每张牌
+  const cardList = cards.map(c => `${c.name}（${c.isReversed ? '逆位' : '正位'}）`).join(' · ');
+
+  // 整体能量倾向
+  const mood = upright > reversed ? '积极敞开' : (reversed > upright ? '内省审视' : '平衡中立');
+  const moodDesc = {
+    '积极敞开': '正位能量占优，你内心的力量正在积极回应你所关心的方向，适合主动推进。',
+    '内省审视': '逆位偏多，这些牌在提醒你那些需要重新审视的面向，暂停比盲目前行更有价值。',
+    '平衡中立': '正逆相当，两种能量在拉扯中寻找新的平衡——对立力量的交汇处往往是新可能性的诞生地。'
+  };
+
+  // 各位置与对应卡牌
+  const POSITION_LABELS = {
+    single: ['答案'],
+    three: ['过去', '现在', '未来'],
+    hexagram: ['顶点①', '顶点②', '顶点③', '顶点④', '顶点⑤', '顶点⑥'],
+    celtic: ['现状', '阻碍', '根基', '过去', '意识', '未来', '自我', '外界', '希望', '结果']
+  };
+  const labels = POSITION_LABELS[spreadType] || [];
+
+  // 领域检测
+  let domain = 'general';
+  if (question) {
+    if (/爱|情|恋|婚姻|伴侣|关系/.test(question)) domain = 'love';
+    else if (/工作|事业|职业|创业/.test(question)) domain = 'career';
+    else if (/金钱|财务|投资|财运/.test(question)) domain = 'finance';
+    else if (/健康|身体|疾病/.test(question)) domain = 'health';
+    else if (/学业|考试|学习|论文/.test(question)) domain = 'study';
+    else if (/决策|选择|方向/.test(question)) domain = 'decision';
+  }
+
+  const lines = [];
+
+  // 开头：问题 + 牌面一览
+  lines.push(`<strong>${qText}</strong>`);
+  lines.push(`抽到的牌：${cardList}`);
+  lines.push(`正位 ${upright} 张 · 逆位 ${reversed} 张 · 整体偏向「${mood}」——${moodDesc[mood]}`);
+
+  // 逐张结合位置解读
+  if (cards.length > 0) {
+    const detailLines = cards.map((c, i) => {
+      const label = labels[i] || '';
+      const posTag = c.isReversed ? '逆位' : '正位';
+      const interp = c.isReversed ? REVERSED_INTERP[c.name] : INTERPRETATIONS[c.name];
+      // 取释义的前 40 字作为要点
+      const snippet = interp ? interp.slice(0, 40) + (interp.length > 40 ? '…' : '') : '';
+      return `<strong>${label}</strong>：${c.name}（${posTag}）—— ${snippet}`;
+    });
+    lines.push(`<br><strong>逐位解读</strong><br>${detailLines.join('<br>')}`);
+  }
+
+  // 基于抽到的具体牌给出关键观察
+  const firstCard = cards[0];
+  const lastCard = cards[cards.length - 1];
+  if (firstCard && lastCard && cards.length > 1) {
+    const firstTag = firstCard.isReversed ? '逆位' : '正位';
+    const lastTag = lastCard.isReversed ? '逆位' : '正位';
+    const flowDir = firstCard.isReversed && !lastCard.isReversed ? '从阻滞走向顺畅' :
+                    !firstCard.isReversed && lastCard.isReversed ? '从顺畅转入内省' :
+                    '能量状态相对一致';
+    lines.push(`<br><strong>能量走向</strong><br>从「${firstCard.name}（${firstTag}）」到「${lastCard.name}（${lastTag}）」，${flowDir}。${upright >= reversed ? '正位主导的方向值得信任' : '逆位集中的区域需要更多耐心'}。`);
+  }
+
+  // 关键牌提示（第一张或中心牌为重点）
+  const keyCard = cards[Math.floor(cards.length / 2)] || cards[0];
+  const keyTag = keyCard.isReversed ? '逆位' : '正位';
+  const keyInterp = keyCard.isReversed ? REVERSED_INTERP[keyCard.name] : INTERPRETATIONS[keyCard.name];
+  if (keyInterp) {
+    const keySnippet = keyInterp.length > 60 ? keyInterp.slice(0, 60) + '…' : keyInterp;
+    lines.push(`<br><strong>重点关注</strong><br>牌阵中的关键牌是「${keyCard.name}（${keyTag}）」。${keySnippet}`);
+  }
+
+  // 闭合：直接回应问题
+  if (question) {
+    const cardNames = cards.map(c => c.name);
+    const allUpright = upright === cards.length;
+    const allReversed = reversed === cards.length;
+    const hasMajorArcana = cards.some(c => ['命运之轮','审判','世界','死神','星星','太阳','月亮','高塔'].includes(c.name));
+
+    let answer = `回到你的问题 ${qText}`;
+    if (allUpright) {
+      answer += '，你抽到的牌全部为正位，能量畅通无阻。这些牌共同传递的信号是清晰的——你所问之事正处在顺流之中，信任你看到的答案即可。';
+    } else if (allReversed) {
+      answer += '，所有牌均为逆位。这不是否定的信号，而是邀请你退后一步重新审视。有些事情尚未到达显化的时机，或者你需要的答案不在外部，而是来自内在的调整。';
+    } else if (upright > reversed) {
+      answer += '，正位占优，说明整体趋势对你有利。逆位牌所在的位置是需要留意的节点，但它们并不否定正位牌所指示的方向——恰恰相反，它们提醒你在前进的路上要留意什么。';
+    } else {
+      answer += '，逆位偏多但并非全盘受阻。这些逆位牌更像是一面镜子，照出你尚未面对的部分。正位牌的存在告诉你突破口在哪里。';
+    }
+
+    if (hasMajorArcana) {
+      answer += ' 你抽到了大阿卡纳牌，它们代表生命阶段性的重要课题，意义比小牌更深远，值得你反复体悟。';
+    }
+
+    answer += ' 综合所有牌面传递的信息，你对 ' + (question.length > 15 ? '所问之事' : qText) + ' 已经有了答案——它们不在牌里，而在你看到这些牌时心里浮现的那个念头里。';
+
+    lines.push(`<br>${answer}`);
+  }
+
+  return lines.join('<br><br>');
+}
+
+// ============================================================
+//  历史记录
+// ============================================================
+function loadHistory() {
+  try {
+    const data = localStorage.getItem('tarot_hist');
+    return data ? JSON.parse(data) : [];
+  } catch { return []; }
+}
+
+function saveHistory(list) {
+  try {
+    localStorage.setItem('tarot_hist', JSON.stringify(list));
+  } catch { /* 存储满时静默失败 */ }
+}
+
+function addHistory(spreadType) {
+  const list = loadHistory();
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const cards = G.selectedIndices.map(idx => ({
+    name: G.cardData[idx].name,
+    nameEn: G.cardData[idx].nameEn,
+    isReversed: G.cards[idx]?.userData?.isReversed || false
+  }));
+  list.unshift({ type: SPREAD_NAMES[spreadType], spreadKey: spreadType, date: dateStr, cards, question: G.question || '' });
+  if (list.length > 50) list.pop();
+  saveHistory(list);
+}
+
+function renderHistory() {
+  const list = loadHistory();
+  const container = document.getElementById('hist-list');
+  if (list.length === 0) {
+    container.innerHTML = '<div class="hist-empty">暂无占卜记录</div>';
+    return;
+  }
+  container.innerHTML = list.map((item, i) => {
+    const cardCount = item.cards ? item.cards.length : 0;
+    return `<div class="hist-item" data-idx="${i}" style="cursor:pointer;">
+      <div class="hist-type">${item.type}</div>
+      <div class="hist-date">${item.date}${cardCount ? ' · ' + cardCount + ' 张' : ''}</div>
+    </div>`;
+  }).join('');
+
+  // 点击条目查看详情
+  container.querySelectorAll('.hist-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const idx = parseInt(el.dataset.idx);
+      const list = loadHistory();
+      const item = list[idx];
+      if (item && item.cards) {
+        document.getElementById('history-panel').classList.remove('visible');
+        document.getElementById('hist-overlay').classList.remove('visible');
+        showHistoryDetail(item);
+      }
+    });
+  });
+}
+
+function showHistoryDetail(item) {
+  G.historyViewActive = true;
+
+  // 首页查看时隐藏主卡，避免挡住解读面板
+  if (G.phase === 'idle' && G.mainCard) {
+    gsap.killTweensOf(G.mainCard.material);
+    gsap.killTweensOf(G.mainCard.position);
+    G.mainCard.material.opacity = 1;
+    G.mainCard.visible = false;
+  }
+
+  // 文字解读（仅文本，不展示 3D 牌面）
+  document.getElementById('r-spread').textContent = item.type;
+  const qEl = document.getElementById('r-question');
+  if (item.question) {
+    qEl.textContent = '「' + item.question + '」';
+    qEl.style.display = 'block';
+  } else {
+    qEl.style.display = 'none';
+  }
+  const POSITION_LABELS = {
+    single: ['——'],
+    three: ['过去', '现在', '未来'],
+    hexagram: ['顶点①', '顶点②', '顶点③', '顶点④', '顶点⑤', '顶点⑥'],
+    celtic: ['现状', '阻碍', '根基', '过去', '意识', '未来', '自我认知', '外界影响', '希望与恐惧', '最终结果']
+  };
+  const labels = (POSITION_LABELS[item.spreadKey] || []);
+
+  if (item.cards.length === 1) {
+    const c = item.cards[0];
+    const pos = c.isReversed ? '逆位' : '正位';
+    const interp = c.isReversed ? REVERSED_INTERP[c.name] : INTERPRETATIONS[c.name];
+    document.getElementById('r-name').textContent = c.name;
+    document.getElementById('r-name-en').textContent = c.nameEn.toUpperCase() + ' · ' + pos;
+    document.getElementById('r-text').innerHTML = `<p>${interp || '感知此牌传递的讯息。'}</p>`;
+  } else {
+    const allNames = item.cards.map(c => c.name + (c.isReversed ? ' (逆)' : '')).join(' · ');
+    document.getElementById('r-name').textContent = allNames;
+    const allNamesEn = item.cards.map(c => c.nameEn.toUpperCase() + ' · ' + (c.isReversed ? '逆位' : '正位')).join(' / ');
+    document.getElementById('r-name-en').textContent = allNamesEn;
+    let html = '';
+    item.cards.forEach((c, i) => {
+      const interp = c.isReversed ? REVERSED_INTERP[c.name] : INTERPRETATIONS[c.name];
+      const tag = labels[i] ? `<span style="font-size:11px;color:rgba(212,168,83,0.5);font-family:'Orbitron',monospace;letter-spacing:1px;display:block;margin-bottom:2px;">${labels[i]}</span>` : '';
+      html += `<p>${tag}<strong>${c.name}（${c.isReversed ? '逆位' : '正位'}）</strong>—— ${interp || '感知此牌传递的讯息。'}</p>`;
+    });
+    document.getElementById('r-text').innerHTML = html;
+  }
+
+  // 综合解读（历史记录同样展示）
+  const histSummary = generateSummary(item.cards, item.spreadKey || 'single', item.question || '');
+  document.getElementById('r-text').innerHTML += `<div class="reading-summary">${histSummary}</div>`;
+
+  const el = document.getElementById('reading-area');
+  el.classList.add('visible');
+  document.getElementById('back-btn').style.display = 'inline-block';
+}
+
+// ============================================================
+//  交互：鼠标 + 触摸
+// ============================================================
+function setupInteraction() {
+  const canvas = G.renderer.domElement;
+
+  // ----- 鼠标 -----
+  canvas.addEventListener('mousedown', onPointerDown);
+  canvas.addEventListener('mousemove', onPointerMove);
+  canvas.addEventListener('mouseup', onPointerUp);
+  canvas.addEventListener('mouseleave', onPointerLeave);
+
+  // ----- 触摸 -----
+  canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+  canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+  canvas.addEventListener('touchend', onTouchEnd);
+
+  // ----- 窗口 resize -----
+  window.addEventListener('resize', onResize);
+
+  // ----- 滚轮缩放（收回解读时控制卡片大小）-----
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+}
+
+let pointerActive = false;
+let lastPointerX = 0, lastPointerY = 0;
+
+function onPointerMove(e) {
+  lastPointerX = e.clientX;
+  lastPointerY = e.clientY;
+
+  if (G.phase === 'select' && pointerActive) {
+    // 拖拽旋转圆环
+    const dx = e.clientX - G.dragStartX;
+    G.dragDist += Math.abs(dx);
+    if (G.dragDist > 3) G.isDragging = true;
+    G.circleAngle -= dx * 0.005;
+    updateCardCircle(true);
+    G.dragStartX = e.clientX;
+    return;
+  }
+
+  if ((G.phase === 'reveal' || G.phase === 'read') && pointerActive && G.rotatingCard) {
+    // 拖拽旋转已抽出的牌
+    const dx = e.clientX - G.dragStartX;
+    G.rotatingCard.rotation.y += dx * 0.012;
+    G.dragStartX = e.clientX;
+    return;
+  }
+
+  // 悬停检测
+  updateHover(e.clientX, e.clientY);
+}
+
+function onPointerDown(e) {
+  lastPointerX = e.clientX;
+  lastPointerY = e.clientY;
+  G.dragStartX = e.clientX;
+  G.dragDist = 0;
+  G.isDragging = false;
+
+  if (G.phase === 'select') {
+    pointerActive = true;
+  } else if ((G.phase === 'reveal' || G.phase === 'read') && G.selectedCards.length > 0) {
+    // 检测是否点击了已抽出的牌
+    G.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+    G.pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    G.raycaster.setFromCamera(G.pointer, G.camera);
+    const meshes = [];
+    G.selectedCards.forEach(card => {
+      if (card.visible) card.children.forEach(child => { if (child.isMesh) meshes.push(child); });
+    });
+    const intersects = G.raycaster.intersectObjects(meshes);
+    if (intersects.length > 0) {
+      const parent = intersects[0].object.parent;
+      if (parent && G.selectedCards.indexOf(parent) !== -1) {
+        G.rotatingCard = parent;
+        pointerActive = true;
+      }
+    }
+  }
+}
+
+function onPointerUp(e) {
+  if (!pointerActive) return;
+  pointerActive = false;
+  G.rotatingCard = null;
+  if (e) { lastPointerX = e.clientX; lastPointerY = e.clientY; }
+  if (G.phase === 'select' && !G.isDragging && G.dragDist < 6) {
+    G.pointer.x = (lastPointerX / window.innerWidth) * 2 - 1;
+    G.pointer.y = -(lastPointerY / window.innerHeight) * 2 + 1;
+    handleCardClick();
+  }
+  G.isDragging = false;
+}
+
+function onPointerLeave(e) {
+  if (pointerActive) {
+    pointerActive = false;
+    G.rotatingCard = null;
+    G.isDragging = false;
+  }
+}
+
+function onTouchStart(e) {
+  e.preventDefault();
+  const touch = e.touches[0];
+  lastPointerX = touch.clientX;
+  lastPointerY = touch.clientY;
+  G.dragStartX = touch.clientX;
+  G.dragDist = 0;
+  G.isDragging = false;
+
+  if (G.phase === 'select') {
+    pointerActive = true;
+  } else if ((G.phase === 'reveal' || G.phase === 'read') && G.selectedCards.length > 0) {
+    G.pointer.x = (touch.clientX / window.innerWidth) * 2 - 1;
+    G.pointer.y = -(touch.clientY / window.innerHeight) * 2 + 1;
+    G.raycaster.setFromCamera(G.pointer, G.camera);
+    const meshes = [];
+    G.selectedCards.forEach(card => {
+      if (card.visible) card.children.forEach(child => { if (child.isMesh) meshes.push(child); });
+    });
+    const intersects = G.raycaster.intersectObjects(meshes);
+    if (intersects.length > 0) {
+      const parent = intersects[0].object.parent;
+      if (parent && G.selectedCards.indexOf(parent) !== -1) {
+        G.rotatingCard = parent;
+        pointerActive = true;
+      }
+    }
+  }
+}
+
+function onTouchMove(e) {
+  e.preventDefault();
+  if (!pointerActive) return;
+  const touch = e.touches[0];
+  lastPointerX = touch.clientX;
+  lastPointerY = touch.clientY;
+  const dx = touch.clientX - G.dragStartX;
+
+  if (G.phase === 'select') {
+    G.dragDist += Math.abs(dx);
+    if (G.dragDist > 3) G.isDragging = true;
+    G.circleAngle -= dx * 0.005;
+    updateCardCircle(true);
+    G.dragStartX = touch.clientX;
+  } else if ((G.phase === 'reveal' || G.phase === 'read') && G.rotatingCard) {
+    G.rotatingCard.rotation.y += dx * 0.012;
+    G.dragStartX = touch.clientX;
+  }
+}
+
+function onTouchEnd() {
+  if (!pointerActive) return;
+  pointerActive = false;
+  G.rotatingCard = null;
+  if (G.phase === 'select' && !G.isDragging && G.dragDist < 6) {
+    G.pointer.x = (lastPointerX / window.innerWidth) * 2 - 1;
+    G.pointer.y = -(lastPointerY / window.innerHeight) * 2 + 1;
+    handleCardClick();
+  }
+  G.isDragging = false;
+}
+
+function onWheel(e) {
+  if (!G.cardsHidden) return;
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? 0.15 : -0.15;
+  G.camera.position.z = Math.max(3, Math.min(14, G.camera.position.z + delta));
+}
+
+// ============================================================
+//  悬停与点击
+// ============================================================
+function updateHover(clientX, clientY) {
+  if (G.phase !== 'select' && G.phase !== 'reveal') {
+    if (G.hoveredCard) {
+      resetHover();
+    }
+    return;
+  }
+
+  G.pointer.x = (clientX / window.innerWidth) * 2 - 1;
+  G.pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+
+  G.raycaster.setFromCamera(G.pointer, G.camera);
+  const meshes = [];
+  G.cards.forEach(card => {
+    if (card.visible && !card.userData?.isSelected) {
+      card.children.forEach(child => {
+        if (child.isMesh) meshes.push(child);
+      });
+    }
+  });
+
+  const intersects = G.raycaster.intersectObjects(meshes);
+
+  if (intersects.length > 0) {
+    const hitMesh = intersects[0].object;
+    const parentGroup = hitMesh.parent;
+    if (parentGroup && parentGroup.userData && parentGroup.userData.cardIdx !== undefined) {
+      if (G.hoveredCard !== parentGroup) {
+        resetHover();
+        G.hoveredCard = parentGroup;
+        highlightCard(parentGroup, true);
+      }
+      G.renderer.domElement.style.cursor = 'pointer';
+      return;
+    }
+  }
+
+  // 没有命中
+  if (G.hoveredCard) {
+    resetHover();
+  }
+  G.renderer.domElement.style.cursor = 'default';
+}
+
+function resetHover() {
+  if (G.hoveredCard) {
+    highlightCard(G.hoveredCard, false);
+    G.hoveredCard = null;
+  }
+}
+
+function highlightCard(card, active) {
+  if (!card) return;
+  if (active) {
+    // 拉出位置 — 使用当前位置加上偏移
+    gsap.to(card.position, {
+      y: card.position.y + 0.5,
+      duration: 0.3,
+      ease: 'power2.out'
+    });
+    // 缩放
+    gsap.to(card.scale, {
+      x: 1.25, y: 1.25, z: 1.25,
+      duration: 0.3,
+      ease: 'power2.out'
+    });
+  } else {
+    // 恢复原位
+    const home = card.userData.homePos;
+    if (home) {
+      gsap.to(card.position, {
+        x: home.x, y: home.y, z: home.z,
+        duration: 0.3,
+        ease: 'power2.out'
+      });
+    }
+    gsap.to(card.scale, {
+      x: 1, y: 1, z: 1,
+      duration: 0.3,
+      ease: 'power2.out'
+    });
+  }
+}
+
+function handleCardClick() {
+  if (G.phase !== 'select') return;
+
+  const meshes = [];
+  G.cards.forEach(card => {
+    if (card.visible && !card.userData?.isSelected) {
+      card.children.forEach(child => {
+        if (child.isMesh) meshes.push(child);
+      });
+    }
+  });
+
+  G.raycaster.setFromCamera(G.pointer, G.camera);
+  const intersects = G.raycaster.intersectObjects(meshes);
+
+  if (intersects.length > 0) {
+    const hitMesh = intersects[0].object;
+    const parentGroup = hitMesh.parent;
+    if (parentGroup && parentGroup.userData && parentGroup.userData.cardIdx !== undefined) {
+      const idx = parentGroup.userData.cardIdx;
+      resetHover();
+      drawCard(idx);
+    }
+  }
+}
+
+// ============================================================
+//  Resize
+// ============================================================
+function onResize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+
+  G.camera.aspect = w / h;
+  G.camera.updateProjectionMatrix();
+
+  G.renderer.setSize(w, h);
+  G.composer.setSize(w, h);
+}
+
+// ============================================================
+//  重置到首页
+// ============================================================
+function resetToIdle() {
+  // 隐藏解读面板
+  document.getElementById('reading-area').classList.remove('visible');
+  document.getElementById('back-btn').style.display = 'none';
+
+  // 移除选中卡
+  G.cards.forEach(card => {
+    // 终止所有正在进行的 GSAP 动画
+    gsap.killTweensOf(card.position);
+    gsap.killTweensOf(card.rotation);
+    gsap.killTweensOf(card.scale);
+    card.visible = false;
+    card.position.set(0, 0, 0);
+    card.rotation.set(0, 0, 0);
+    card.scale.set(1, 1, 1);
+    card.children.forEach(child => {
+      if (child.isMesh && child.material) {
+        gsap.killTweensOf(child.material);
+        child.material.opacity = 1;
+        child.material.transparent = false;
+      }
+    });
+  });
+
+  G.deckGroup.rotation.y = 0;
+  G.circleAngle = 0;
+  G.deckGroup.position.y = -1;
+  G.selectedCard = null;
+  G.selectedIndices = [];
+  G.selectedCards = [];
+  G.selectedIdx = -1;
+  G.drawnCount = 0;
+  G.rotatingCard = null;
+  G.hoveredCard = null;
+
+  // 终止主卡/辉光的残存动画
+  gsap.killTweensOf(G.mainCard.position);
+  gsap.killTweensOf(G.mainCard.material);
+  gsap.killTweensOf(G.mainGlow.material);
+
+  // 主卡出现
+  G.mainCard.visible = true;
+  G.mainCard.material.opacity = 1;
+  G.mainCard.material.transparent = false;
+  G.mainGlow.material.opacity = 0.04;
+  G.mainGlow.material.transparent = true;
+  gsap.to(G.mainCard.position, { y: 0.2, duration: 0.8, ease: 'back.out(1.5)' });
+
+  // 选项和 header 淡入
+  gsap.to('#options', { opacity: 1, duration: 0.6, delay: 0.3 });
+  gsap.to('#header', { opacity: 1, y: 0, duration: 0.6, delay: 0.2 });
+
+  // 恢复相机默认位置（防止缩放残留）
+  G.camera.position.set(0, 0.2, 7);
+  G.camera.lookAt(0, 0, 0);
+
+  G.phase = 'idle';
+  G.historyViewActive = false;
+  G.question = '';
+  document.getElementById('fold-btn').style.display = 'none';
+  document.getElementById('fold-btn').textContent = '⊟ 收回';
+  G.cardsHidden = false;
+}
+
+// ============================================================
+//  动画循环
+// ============================================================
+function animate() {
+  requestAnimationFrame(animate);
+
+  const t = G.clock.getElapsedTime();
+
+  // 星空旋转
+  if (G.starField) {
+    G.starField.rotation.y += 0.006;
+    G.starField.rotation.x = Math.sin(t * 0.1) * 0.02;
+  }
+
+  // 主卡浮动
+  if (G.mainCard && G.mainCard.visible) {
+    const floatY = 0.2 + Math.sin(t * 2) * 0.15;
+    G.mainCard.position.y = floatY;
+    G.mainCard.rotation.z = Math.sin(t * 1.5) * 0.03;
+    if (G.mainGlow) {
+      G.mainGlow.position.y = floatY;
+      G.mainGlow.position.z = G.mainCard.position.z - 0.01;
+      G.mainGlow.material.opacity = 0.02 + Math.sin(t * 1.8) * 0.02;
+    }
+  }
+
+  // 选牌阶段：卡片 emissive 呼吸
+  if (G.phase === 'select') {
+    G.cards.forEach((card, i) => {
+      if (card.visible && card.children) {
+        card.children.forEach(child => {
+          if (child.isMesh && child.material && child.material.emissiveIntensity !== undefined) {
+            const baseInt = child.material.map === G.renderer.capabilities?.getMaxAnisotropy ? 0.05 : 0.05;
+            child.material.emissiveIntensity = 0.05 + Math.sin(t * 1.5 + i * 0.3) * 0.03;
+          }
+        });
+      }
+    });
+  }
+
+  G.composer.render();
+}
+
+// ============================================================
+//  UI 事件绑定
+// ============================================================
+function setupUI() {
+  // 选项点击
+  document.querySelectorAll('.option-card').forEach(el => {
+    el.addEventListener('click', () => {
+      if (G.phase !== 'idle') return;
+      const type = el.dataset.spread;
+      const names = { single: '单牌占卜', three: '三牌占卜', hexagram: '六芒星', celtic: '凯尔特十字' };
+      const descs = {
+        single: '抽取一张牌，获得当下的指引。',
+        three: '过去、现在、未来，三张牌揭示时间之流。',
+        hexagram: '六张牌构成六芒星，洞察内外局势。',
+        celtic: '十张牌的经典排阵，深度剖析全局。'
+      };
+      document.getElementById('modal-title').textContent = names[type];
+      document.getElementById('modal-desc').textContent = descs[type];
+      document.getElementById('modal').classList.add('visible');
+      document.getElementById('modal').dataset.spread = type;
+    });
+  });
+
+  // 弹窗确认
+  document.getElementById('modal-confirm').addEventListener('click', () => {
+    const type = document.getElementById('modal').dataset.spread;
+    G.spreadType = type;
+    G.question = document.getElementById('modal-question').value.trim();
+    document.getElementById('modal-question').value = '';
+    document.getElementById('modal').classList.remove('visible');
+
+    // 隐藏选项和 header
+    gsap.to('#options', { opacity: 0, duration: 0.3 });
+    gsap.to('#header', { opacity: 0, y: -30, duration: 0.3 });
+
+    setTimeout(() => {
+      animateShuffle();
+    }, 400);
+  });
+
+  // 弹窗取消
+  document.getElementById('modal-cancel').addEventListener('click', () => {
+    document.getElementById('modal').classList.remove('visible');
+  });
+
+  // 返回首页（支持从历史详情返回到记录列表）
+  document.getElementById('back-btn').addEventListener('click', () => {
+    if (G.historyViewActive) {
+      G.historyViewActive = false;
+      const el = document.getElementById('reading-area');
+      el.classList.remove('visible');
+      document.getElementById('back-btn').style.display = 'none';
+      cleanupHistoryCards();
+      G.camera.position.set(0, 0.2, 7);
+      G.camera.lookAt(0, 0, 0);
+      if (G.mainCard) G.mainCard.visible = true;
+      renderHistory();
+      document.getElementById('history-panel').classList.add('visible');
+      document.getElementById('hist-overlay').classList.add('visible');
+    } else {
+      resetToIdle();
+    }
+  });
+
+  // 历史
+  document.getElementById('hist-btn').addEventListener('click', () => {
+    renderHistory();
+    document.getElementById('history-panel').classList.add('visible');
+    document.getElementById('hist-overlay').classList.add('visible');
+  });
+  document.getElementById('hist-close').addEventListener('click', closeHistory);
+  document.getElementById('hist-overlay').addEventListener('click', closeHistory);
+
+  // 点击弹窗外关闭
+  document.getElementById('modal').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('modal')) {
+      document.getElementById('modal').classList.remove('visible');
+    }
+  });
+
+  // 收回/展开
+  document.getElementById('fold-btn').addEventListener('click', toggleFold);
+}
+
+function toggleFold() {
+  G.cardsHidden = !G.cardsHidden;
+  const btn = document.getElementById('fold-btn');
+  btn.textContent = G.cardsHidden ? '⊞ 解读' : '⊟ 收回';
+  const el = document.getElementById('reading-area');
+  el.classList.toggle('visible', !G.cardsHidden);
+}
+
+function closeHistory() {
+  document.getElementById('history-panel').classList.remove('visible');
+  document.getElementById('hist-overlay').classList.remove('visible');
+  // 从历史详情回到首页时清理残留的 3D 牌面
+  if (G.historyViewActive || G.mainCard?.visible) {
+    cleanupHistoryCards();
+    G.camera.position.set(0, 0.2, 7);
+    G.camera.lookAt(0, 0, 0);
+    G.historyViewActive = false;
+    if (G.mainCard) {
+      gsap.killTweensOf(G.mainCard.material);
+      G.mainCard.material.opacity = 1;
+      G.mainCard.visible = true;
+    }
+  }
+}
+
+function cleanupHistoryCards() {
+  G.cards.forEach(card => {
+    gsap.killTweensOf(card.position);
+    gsap.killTweensOf(card.rotation);
+    card.visible = false;
+    card.position.set(0, 0, 0);
+    card.rotation.set(0, 0, 0);
+  });
+}
+
+// ============================================================
+//  初始化
+// ============================================================
+function init() {
+  try {
+    initScene();
+    createStarField();
+    createMainCard();
+    createDeck();
+    setupInteraction();
+    setupUI();
+
+    // 首页入场动画
+    const ld = document.getElementById('loading');
+    gsap.to(ld, {
+      opacity: 0,
+      duration: 0.6,
+      delay: 0.5,
+      onComplete: () => ld.classList.add('hidden')
+    });
+
+    // 主卡从下方飞入
+    G.mainCard.position.y = -1.5;
+    G.mainCard.position.z = -1;
+    G.mainCard.material.opacity = 0;
+    G.mainGlow.material.opacity = 0;
+
+    gsap.to(G.mainCard.position, { y: 0.2, z: 0, duration: 1.8, delay: 0.3, ease: 'power2.out' });
+    gsap.to(G.mainCard.material, { opacity: 1, duration: 1.2, delay: 0.5 });
+    gsap.to(G.mainGlow.material, { opacity: 0.04, duration: 1.5, delay: 0.6 });
+
+    // 选项淡入
+    gsap.fromTo('#options',
+      { opacity: 0, y: 30 },
+      { opacity: 1, y: 0, duration: 0.8, delay: 0.5, stagger: 0.12, ease: 'power2.out' }
+    );
+
+    // Header 淡入
+    gsap.to('#header', { opacity: 1, y: 0, duration: 0.8, delay: 0.2, ease: 'power2.out' });
+
+    // GSAP 全局默认值
+    gsap.defaults({ ease: 'power2.out', overwrite: 'auto' });
+
+    // 开始渲染
+    animate();
+  } catch (err) {
+    const el = document.getElementById('load-error');
+    el.textContent = '初始化失败：' + (err.message || '未知错误');
+    el.style.display = 'block';
+    console.error('Init error:', err);
+  }
+}
+
+// 加载完成后启动
+window.addEventListener('DOMContentLoaded', () => {
+  const LOAD_TIMEOUT_MS = 15000;
+  let loaded = false;
+
+  const timeoutId = setTimeout(() => {
+    if (!loaded) {
+      const el = document.getElementById('load-error');
+      el.textContent = '资源加载超时，请检查网络连接后刷新页面。';
+      el.style.display = 'block';
+    }
+  }, LOAD_TIMEOUT_MS);
+
+  function tryInit() {
+    if (typeof THREE !== 'undefined' && typeof gsap !== 'undefined' &&
+        typeof THREE.CopyShader !== 'undefined' &&
+        typeof THREE.ShaderPass !== 'undefined' &&
+        typeof THREE.LuminosityHighPassShader !== 'undefined' &&
+        typeof THREE.EffectComposer !== 'undefined' &&
+        typeof THREE.RenderPass !== 'undefined' &&
+        typeof THREE.UnrealBloomPass !== 'undefined') {
+      loaded = true;
+      clearTimeout(timeoutId);
+      init();
+    } else {
+      setTimeout(tryInit, 100);
+    }
+  }
+
+  tryInit();
+});
+</script>
+</body>
+</html>
